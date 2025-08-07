@@ -1,0 +1,207 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String?
+  name          String
+  avatar        String?
+  role          Role      @default(STUDENT)
+  emailVerified Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relacionamentos
+  enrollments   Enrollment[]
+  purchases     Purchase[]
+  reviews       Review[]
+  progress      LessonProgress[]
+  coursesCreated Course[] @relation("CourseInstructor")
+
+  @@map("users")
+}
+
+model Course {
+  id               String      @id @default(cuid())
+  title            String
+  description      String
+  shortDescription String?
+  thumbnail        String?
+  price            Decimal     @default(0)
+  originalPrice    Decimal?
+  categoryId       String
+  instructorId     String
+  level            Level       @default(BEGINNER)
+  durationMinutes  Int         @default(0)
+  language         String      @default("pt-BR")
+  status           CourseStatus @default(DRAFT)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  // Relacionamentos
+  category     Category         @relation(fields: [categoryId], references: [id])
+  instructor   User             @relation("CourseInstructor", fields: [instructorId], references: [id])
+  modules      Module[]
+  enrollments  Enrollment[]
+  purchases    Purchase[]
+  reviews      Review[]
+
+  @@map("courses")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  icon        String?
+  createdAt   DateTime @default(now())
+
+  // Relacionamentos
+  courses Course[]
+
+  @@map("categories")
+}
+
+model Module {
+  id          String   @id @default(cuid())
+  courseId    String
+  title       String
+  description String?
+  order       Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relacionamentos
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@map("modules")
+}
+
+model Lesson {
+  id              String   @id @default(cuid())
+  moduleId        String
+  title           String
+  description     String?
+  videoUrl        String?
+  durationMinutes Int      @default(0)
+  order           Int
+  isPreview       Boolean  @default(false)
+  resources       String?  // JSON string para recursos adicionais
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relacionamentos
+  module   Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress LessonProgress[]
+
+  @@map("lessons")
+}
+
+model Enrollment {
+  id                 String    @id @default(cuid())
+  userId             String
+  courseId           String
+  enrolledAt         DateTime  @default(now())
+  completedAt        DateTime?
+  progressPercentage Decimal   @default(0)
+  lastAccessed       DateTime?
+
+  // Relacionamentos
+  user   User   @relation(fields: [userId], references: [id])
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+  @@map("enrollments")
+}
+
+model LessonProgress {
+  id                String    @id @default(cuid())
+  userId            String
+  lessonId          String
+  completed         Boolean   @default(false)
+  watchedPercentage Decimal   @default(0)
+  lastPosition      Int       @default(0) // Posição em segundos
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relacionamentos
+  user   User   @relation(fields: [userId], references: [id])
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@map("lesson_progress")
+}
+
+model Review {
+  id           String   @id @default(cuid())
+  userId       String
+  courseId     String
+  rating       Int      // 1-5 estrelas
+  comment      String?
+  helpfulCount Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relacionamentos
+  user   User   @relation(fields: [userId], references: [id])
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@unique([userId, courseId])
+  @@map("reviews")
+}
+
+model Purchase {
+  id            String        @id @default(cuid())
+  userId        String
+  courseId      String
+  amount        Decimal
+  status        PurchaseStatus @default(PENDING)
+  paymentMethod String?
+  transactionId String?
+  purchasedAt   DateTime      @default(now())
+
+  // Relacionamentos
+  user   User   @relation(fields: [userId], references: [id])
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@map("purchases")
+}
+
+// Enums
+enum Role {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
+
+enum Level {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PurchaseStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
